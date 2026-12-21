@@ -1,37 +1,60 @@
 name: Publish to npm
 
 on:
-  release:
-    types: [published]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write # create the GitHub release after npm accepts the package
   id-token: write # npm trusted publishing (OIDC) and provenance
 
 jobs:
   publish:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      github.event.workflow_run.head_sha == github.sha
     runs-on: ubuntu-latest
     environment: npm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      # Trusted publishing needs npm >= 11.5.1
-      - run: npm install -g npm@^11.5.1
-
-      - name: Check tag matches package version
+      - name: Compare tested main with the published package
+        id: plan
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          pkg="$(node -p "require('./package.json').version")"
-          if [ "$tag" != "$pkg" ]; then
-            echo "Release tag $GITHUB_REF_NAME does not match package.json version $pkg" >&2
-            exit 1
-          fi
+          npm view incremnt@latest version gitHead --prefer-online --json |
+            bash .github/npm-release-plan.sh >> "$GITHUB_OUTPUT"
 
-      - run: npm ci
-      - run: npm test
-      - run: npm publish --access public
+      - name: Publish the tested patch
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          npm install -g npm@^11.5.1
+          npm version "$VERSION" --no-git-tag-version --ignore-scripts --allow-same-version
+          npm ci
+          npm test
+          npm publish --access public
+
+      - name: Record the published version
+        if: steps.plan.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.plan.outputs.version }}
+        run: |
+          gh release view "$TAG" || gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes

@@ -23,6 +23,10 @@ npm ci
 npm test
 ```
 
+## Releases
+
+After CI passes on main, changes to the package trigger a patch release. The workflow takes the latest version from npm, updates the manifests in the build directory and creates a GitHub Release after publishing. The version in a checkout can lag behind npm. Rerun the publish job to retry a failed release.
+
 ## license
 
 MIT, see [LICENSE](LICENSE).
