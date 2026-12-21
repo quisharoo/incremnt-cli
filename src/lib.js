@@ -337,14 +337,10 @@ export async function runCli(argv, stdout, stderr) {
               stderr.write('Signing in...\n');
               const headless = isHeadlessLoginEnvironment(options);
               const opened = headless ? false : await maybeOpenBrowser(verificationUrl);
-              if (opened) {
-                stderr.write('Opened your browser to sign in.\n');
-              } else {
-                stderr.write(`Open this URL on any device to sign in: ${verificationUrl}\n`);
-                if (headless) {
-                  stderr.write('Browser launch is disabled in SSH/headless environments. Pass --no-browser explicitly or set INCREMNT_DISABLE_BROWSER=1 to silence this.\n');
-                }
-              }
+              stderr.write(opened
+                ? "If the browser didn't open on this device, visit:\n"
+                : "Open this URL on any device to sign in:\n");
+              stderr.write(`${verificationUrl}\n`);
               stderr.write(`If asked, your verification code is: ${challenge.userCode}\n`);
               if (challenge.providerSelectionRequired) {
                 stderr.write("Choose Apple, Google or email on the sign-in page.\n");
