@@ -63,16 +63,30 @@ export function claudeDesktopConfigPath({ platform = process.platform, env = pro
   return path.join(homeDir, '.config', 'Claude', 'claude_desktop_config.json');
 }
 
-async function readJson(file) {
+// Only a missing or empty file counts as "no settings yet". Anything else we can't
+// read as settings may hold the user's projects and servers, so never replace it.
+async function readClaudeConfig(file) {
+  let text;
   try {
-    return JSON.parse(await fs.readFile(file, 'utf8'));
-  } catch {
-    return {};
+    text = await fs.readFile(file, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return {};
+    throw new Error(`Could not read ${file} (${error.code ?? error.message}). Nothing was changed.`, { cause: error });
   }
+  if (!text.trim()) return {};
+
+  const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+  let config;
+  try {
+    config = JSON.parse(text);
+  } catch { /* reported below, without echoing the file's contents */ }
+  if (!isObject(config) || (config.mcpServers != null && !isObject(config.mcpServers))) {
+    throw new Error(`${file} is not a valid settings file. Nothing was changed. Fix the file, then run: incremnt mcp install`);
+  }
+  return config;
 }
 
-async function writeJsonServer(file, server) {
-  const config = await readJson(file);
+async function writeClaudeConfig(file, config, server) {
   config.mcpServers = { ...config.mcpServers, incremnt: server };
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, JSON.stringify(config, null, 2) + '\n');
@@ -92,7 +106,9 @@ async function writeCodexServer(file, server) {
   let config = '';
   try {
     config = await fs.readFile(file, 'utf8');
-  } catch { /* file doesn't exist yet */ }
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   const block = codexBlock(server);
   const existing = config.match(/^\[mcp_servers\.incremnt\]\n(?:(?!\[).*(?:\n|$))*/m);
   if (existing) {
@@ -113,11 +129,15 @@ export async function installMcpServer({ mcpBin = resolveMcpBin(), env = process
   const installed = [];
 
   const desktopPath = claudeDesktopConfigPath({ platform, env, homeDir });
-  await writeJsonServer(desktopPath, server);
+  const cliPath = path.join(homeDir, '.claude.json');
+  // Read both before writing either, so a bad file stops the install cleanly.
+  const desktopConfig = await readClaudeConfig(desktopPath);
+  const cliConfig = await readClaudeConfig(cliPath);
+
+  await writeClaudeConfig(desktopPath, desktopConfig, server);
   installed.push(`  Claude Desktop: ${desktopPath}`);
 
-  const cliPath = path.join(homeDir, '.claude.json');
-  await writeJsonServer(cliPath, { type: 'stdio', ...server });
+  await writeClaudeConfig(cliPath, cliConfig, { type: 'stdio', ...server });
   installed.push(`  Claude Code:    ${cliPath}`);
 
   const codexPath = path.join(homeDir, '.codex', 'config.toml');
