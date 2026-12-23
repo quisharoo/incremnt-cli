@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { claudeDesktopConfigPath, stableMcpCommand } from '../src/mcp-install.js';
@@ -107,4 +107,72 @@ test('mcp install from an fnm shell writes no per-shell path and keeps other con
     'command = "other"',
     ''
   ].join('\n'));
+});
+
+// Runs the real command against a throwaway home and returns what it left behind.
+function runInstall(t, { claude, desktop }) {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'incremnt-mcp-install-')));
+  t.after(() => rmSync(home, { force: true, recursive: true }));
+  const files = {
+    claude: join(home, '.claude.json'),
+    desktop: claudeDesktopConfigPath({ homeDir: home }),
+    codex: join(home, '.codex', 'config.toml')
+  };
+  for (const [name, text] of Object.entries({ claude, desktop })) {
+    if (text === undefined) continue;
+    mkdirSync(dirname(files[name]), { recursive: true });
+    writeFileSync(files[name], text);
+  }
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/index.js', import.meta.url)), 'mcp', 'install'], {
+    encoding: 'utf8',
+    timeout: 5000,
+    env: { HOME: home, PATH: '/usr/bin:/bin', INCREMNT_CONFIG_DIR: join(home, 'config'), INCREMNT_AGENT_TOKEN: '' }
+  });
+  const read = (name) => (existsSync(files[name]) ? readFileSync(files[name], 'utf8') : null);
+  return { ...result, files, read };
+}
+
+const existing = '"projects": {"/work/a": {}}, "mcpServers": {"other": {"command": "secret-tool"}}';
+for (const [name, text] of [
+  ['a trailing comma', `{${existing},}`],
+  ['a comment', `{// note\n${existing}}`],
+  ['a cut-off file', `{${existing}`],
+  ['a list instead of settings', '[1, 2]'],
+  ['a list of servers', '{"mcpServers": [{"name": "other"}]}']
+]) {
+  for (const target of ['claude', 'desktop']) {
+    test(`mcp install leaves every config alone when the ${target} config has ${name}`, (t) => {
+      const result = runInstall(t, { claude: '{"theme":"dark"}', desktop: '{"theme":"dark"}', [target]: text });
+      assert.equal(result.status, 1);
+      assert.equal(result.stdout, '');
+      assert.ok(result.stderr.includes(result.files[target]), result.stderr);
+      assert.match(result.stderr, /Nothing was changed/);
+      assert.doesNotMatch(result.stderr, /secret-tool/);
+      assert.equal(result.read(target), text);
+      assert.equal(result.read(target === 'claude' ? 'desktop' : 'claude'), '{"theme":"dark"}');
+      assert.equal(result.read('codex'), null);
+    });
+  }
+}
+
+test('mcp install still sets up missing and empty configs', (t) => {
+  const result = runInstall(t, { claude: '\n' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(JSON.parse(result.read('claude')).mcpServers.incremnt);
+  assert.ok(JSON.parse(result.read('desktop')).mcpServers.incremnt);
+  assert.match(result.read('codex'), /\[mcp_servers\.incremnt\]/);
+});
+
+test('mcp install refuses a config path it cannot read', (t) => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'incremnt-mcp-install-')));
+  t.after(() => rmSync(home, { force: true, recursive: true }));
+  mkdirSync(join(home, '.claude.json'));
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/index.js', import.meta.url)), 'mcp', 'install'], {
+    encoding: 'utf8',
+    timeout: 5000,
+    env: { HOME: home, PATH: '/usr/bin:/bin', INCREMNT_CONFIG_DIR: join(home, 'config'), INCREMNT_AGENT_TOKEN: '' }
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Could not read .*\.claude\.json/);
+  assert.equal(existsSync(join(home, '.config')), false);
 });
