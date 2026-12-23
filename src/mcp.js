@@ -15,11 +15,12 @@ import { ValidationError, validateOptions } from './validate.js';
 import { projectFields } from './fields.js';
 import { buildWriteRequest, executeAppAsk } from './remote.js';
 import { resolveConfiguredBaseUrl } from './service-url.js';
-import { zodShapeFromJsonSchema } from './mcp-schema.js';
+import { zodObjectFromJsonSchema } from './mcp-schema.js';
 
 const globalScope = Function('return this')();
 
-function commandShape(cmd) {
+// Strict: a dropped field such as a misspelt dry-run would run the real write.
+function commandInputSchema(cmd) {
   const shape = {};
 
   for (const opt of cmd.options) {
@@ -37,7 +38,7 @@ function commandShape(cmd) {
     shape['dry-run'] = z.boolean().optional().describe('Preview the request without sending. Returns { dryRun: true, command, request }.');
   }
 
-  return shape;
+  return z.strictObject(shape);
 }
 
 function mcpError(error, overrides = {}) {
@@ -88,23 +89,8 @@ export function registerMcpTools(server, {
     const description = cmd.agentNotes
       ? `${cmd.description}\n\nNotes for agents:\n${cmd.agentNotes}`
       : cmd.description;
-    server.tool(cmd.id, description, commandShape(cmd), async (args, extra) => {
+    server.registerTool(cmd.id, { description, inputSchema: commandInputSchema(cmd) }, async (args) => {
       try {
-        // Reject --dry-run on tools that don't support it. Zod strips unknown
-        // fields silently, so without this guard a caller passing dry-run on
-        // an unsupported tool would execute the real mutation. Check the raw
-        // request when available; fall back to args.
-        const rawDryRun = extra?.request?.params?.arguments?.['dry-run'] ?? args?.['dry-run'];
-        if (rawDryRun && !cmd.dryRun) {
-          return {
-            content: [{
-              type: 'text',
-              text: JSON.stringify({ error: `--dry-run is not supported for ${cmd.command}.`, code: 'UNSUPPORTED_DRY_RUN' }, null, 2)
-            }],
-            isError: true
-          };
-        }
-
         let validated;
         try {
           validated = validateOptions(cmd, args);
@@ -164,15 +150,17 @@ export function registerMcpTools(server, {
     });
   }
 
-  server.tool(
+  server.registerTool(
     'plan_ask_interaction',
-    'Plan an Ask Coach interaction without generating an AI answer. Returns typed intent, selected evidence, provenance, missing-data flags, and rendered prompt context. Read-only.',
     {
-      question: z.string().describe('Ask Coach question to classify and plan.'),
-      conversationId: z.string().optional().describe('Optional conversation id used for remote planning context.'),
-      history: z.array(z.record(z.string(), z.any())).optional().describe('Optional sanitized chat history with role/content entries.'),
-      exclude: z.string().optional().describe('Comma-separated AI privacy exclusions, matching /cli/ask.'),
-      coachObservation: z.record(z.string(), z.any()).optional().describe('Optional Coach observation follow-up payload.')
+      description: 'Plan an Ask Coach interaction without generating an AI answer. Returns typed intent, selected evidence, provenance, missing-data flags, and rendered prompt context. Read-only.',
+      inputSchema: z.strictObject({
+        question: z.string().describe('Ask Coach question to classify and plan.'),
+        conversationId: z.string().optional().describe('Optional conversation id used for remote planning context.'),
+        history: z.array(z.record(z.string(), z.any())).optional().describe('Optional sanitized chat history with role/content entries.'),
+        exclude: z.string().optional().describe('Comma-separated AI privacy exclusions, matching /cli/ask.'),
+        coachObservation: z.record(z.string(), z.any()).optional().describe('Optional Coach observation follow-up payload.')
+      })
     },
     async (args) => {
       try {
@@ -207,7 +195,7 @@ export function registerMcpTools(server, {
   );
 
   for (const tool of listCoachReadTools()) {
-    server.tool(tool.name, tool.description, zodShapeFromJsonSchema(tool.inputSchema), async (args) => {
+    server.registerTool(tool.name, { description: tool.description, inputSchema: zodObjectFromJsonSchema(tool.inputSchema) }, async (args) => {
       try {
         const sessionState = await readSessionStateFn();
         const transport = await createTransportFn({}, sessionState);

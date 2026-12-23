@@ -19,7 +19,7 @@ export function zodFromJsonSchema(schema = {}) {
   } else if (schemaType(schema) === 'array') {
     field = z.array(zodFromJsonSchema(schema.items ?? {}));
   } else if (schemaType(schema) === 'object') {
-    field = schema.properties ? z.object(zodShapeFromJsonSchema(schema)) : z.record(z.string(), z.any());
+    field = schema.properties ? zodObjectFromJsonSchema(schema) : z.record(z.string(), z.any());
   } else {
     field = z.string();
   }
@@ -33,10 +33,17 @@ export function zodFromJsonSchema(schema = {}) {
   return field;
 }
 
-export function zodShapeFromJsonSchema(schema = {}) {
+function zodShapeFromJsonSchema(schema = {}) {
   const required = new Set(schema.required ?? []);
   return Object.fromEntries(Object.entries(schema.properties ?? {}).map(([name, property]) => {
     const field = zodFromJsonSchema(property);
     return [name, required.has(name) ? field : field.optional()];
   }));
+}
+
+// A plain z.object drops unknown keys silently, so honour additionalProperties:
+// false. Otherwise a misspelt field changes what a call does without an error.
+export function zodObjectFromJsonSchema(schema = {}) {
+  const shape = zodShapeFromJsonSchema(schema);
+  return schema.additionalProperties === false ? z.strictObject(shape) : z.object(shape);
 }
