@@ -16,6 +16,8 @@ For MCP access, run `incremnt mcp install` and restart your assistant.
 
 Run `incremnt --help` for commands and options or `incremnt contract` for the command schema in JSON.
 
+The CLI reads from the INCREMNT service, so every data command needs a sign-in. The command list and MCP tools come from `src/public-service.json`, which the service's own repository generates. Don't edit it here.
+
 ## Test from a checkout
 
 ```sh

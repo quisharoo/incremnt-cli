@@ -911,7 +911,7 @@ export function formatHelp(opts = {}) {
     const options = [...entry.options];
     if (entry.supportsFields) options.push({ name: 'fields', description: 'Comma-separated response fields' });
     if (entry.supportsPageAll) options.push({ name: 'page-all', description: 'Stream returned records as NDJSON' });
-    options.push({ name: 'json', description: 'Print JSON' }, { name: 'input', description: 'Read a local snapshot file' });
+    options.push({ name: 'json', description: 'Print JSON' });
     return [`Usage: incremnt ${entry.command} [options]`, '', entry.description, '', ...options.map(option =>
       `  --${option.name}${option.type && option.type !== 'boolean' ? ' <value>' : ''}  ${option.description ?? ''}`
     )].join('\n');

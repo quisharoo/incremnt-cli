@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
+import { askQuestionMaxLength } from './contract.js';
 import { readJsonFile, ValidationError } from './validate.js';
 
 // The iOS Ask Coach request contract, mirrored so agents can reproduce any
@@ -194,7 +195,7 @@ export async function buildAppAskRequest(options = {}, { now = new Date() } = {}
     error.code = 'MISSING_OPTION';
     throw error;
   }
-  if (question.length > 500) throw invalidOption('--question must be 500 characters or fewer.', 'question');
+  if (question.length > askQuestionMaxLength) throw invalidOption(`--question must be ${askQuestionMaxLength} characters or fewer.`, 'question');
 
   const appParity = flag(options, 'app-parity', true);
   const isPublic = flag(options, 'public', false);

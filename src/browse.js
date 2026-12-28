@@ -2,8 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import chalk from 'chalk';
 import { Box, Text, render, useApp, useInput, useStdout } from 'ink';
 import { formatPretty } from './format.js';
-import { readSnapshot } from './local.js';
-import { executeReadCommand as executeLocalReadCommand } from './queries.js';
 
 const UI = {
   sectionWidth: 26,
@@ -24,11 +22,10 @@ export async function runBrowseCli({ transport, stdout, stderr, options = {} }) 
   }
 
   try {
-    const browseTransport = createBrowseTransport(transport);
-    const data = await loadBrowseData(browseTransport, options);
+    const data = await loadBrowseData(transport, options);
     const app = render(
       React.createElement(BrowseApp, {
-        transport: browseTransport,
+        transport,
         data,
         options
       }),
@@ -46,38 +43,6 @@ export async function runBrowseCli({ transport, stdout, stderr, options = {} }) 
     stderr.write(`${error.message}\n`);
     return 1;
   }
-}
-
-export function createBrowseTransport(transport) {
-  const snapshotPath = transport?.kind === 'local' ? transport?.snapshotSource?.path : null;
-  if (!snapshotPath) {
-    return transport;
-  }
-
-  let snapshotPromise = null;
-
-  const loadSnapshot = async () => {
-    if (!snapshotPromise) {
-      snapshotPromise = readSnapshot(snapshotPath);
-    }
-    return snapshotPromise;
-  };
-
-  return {
-    ...transport,
-    async executeReadCommand(normalizedCommand, options = {}) {
-      const snapshot = await loadSnapshot();
-      const result = executeLocalReadCommand(snapshot, normalizedCommand, options);
-
-      if (!result.ok) {
-        const error = new Error(result.error);
-        error.code = 'READ_COMMAND_ERROR';
-        throw error;
-      }
-
-      return result.payload;
-    }
-  };
 }
 
 async function loadBrowseData(transport, options) {

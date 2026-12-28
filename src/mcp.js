@@ -7,8 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { commandSchema, writeCommands, writeCommandSchema } from './contract.js';
-import { listMcpReadTools } from './queries/coach-read-tools.js';
+import { commandSchema, readTools, writeCommands, writeCommandSchema } from './contract.js';
 import { readSessionState } from './state.js';
 import { createTransport } from './transport.js';
 import { ValidationError, validateOptions } from './validate.js';
@@ -51,7 +50,7 @@ function mcpError(error, overrides = {}) {
         error: message,
         code,
         ...(code === 'SESSION_EXPIRED' ? { authExpired: true, reauthCommand: 'incremnt login' } : {}),
-        ...(code === 'SNAPSHOT_NOT_FOUND' ? { reauthCommand: 'incremnt login' } : {}),
+        ...(code === 'NOT_SIGNED_IN' ? { reauthCommand: 'incremnt login' } : {}),
         ...(code === 'INSUFFICIENT_SCOPE' ? {
           requiredAccess: error?.requiredAccess ?? 'write',
           requiresHuman: error?.requiresHuman ?? true,
@@ -139,7 +138,7 @@ export function registerMcpTools(server, {
       } catch (error) {
         const message = error && error.message ? error.message : String(error);
 
-        if (error && error.code === 'SNAPSHOT_NOT_FOUND') {
+        if (error && error.code === 'NOT_SIGNED_IN') {
           return mcpError(error, {
             message: 'Not logged in. Run `incremnt login` first.'
           });
@@ -183,7 +182,7 @@ export function registerMcpTools(server, {
       } catch (error) {
         const message = error && error.message ? error.message : String(error);
 
-        if (error && error.code === 'SNAPSHOT_NOT_FOUND') {
+        if (error && error.code === 'NOT_SIGNED_IN') {
           return mcpError(error, {
             message: 'Not logged in. Run `incremnt login` first.'
           });
@@ -194,7 +193,7 @@ export function registerMcpTools(server, {
     }
   );
 
-  for (const tool of listMcpReadTools()) {
+  for (const tool of readTools) {
     server.registerTool(tool.name, { description: tool.description, inputSchema: zodObjectFromJsonSchema(tool.inputSchema) }, async (args) => {
       try {
         const sessionState = await readSessionStateFn();
@@ -211,7 +210,7 @@ export function registerMcpTools(server, {
       } catch (error) {
         const message = error && error.message ? error.message : String(error);
 
-        if (error && error.code === 'SNAPSHOT_NOT_FOUND') {
+        if (error && error.code === 'NOT_SIGNED_IN') {
           return mcpError(error, {
             message: 'Not logged in. Run `incremnt login` first.'
           });

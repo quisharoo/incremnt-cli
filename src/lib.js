@@ -6,7 +6,6 @@ import {
   bootstrapSessionFromRemoteBaseUrlWithAgentToken,
   bootstrapSessionFromRemoteBaseUrlWithDeviceFlow,
   bootstrapSessionFromRemoteBaseUrlWithEmail,
-  bootstrapSessionFromSnapshot,
   createRemoteAgentToken,
   fetchRemoteAuthConfig,
   importSessionFile,
@@ -14,7 +13,7 @@ import {
   revokeRemoteAgentToken
 } from './auth.js';
 import { clearSessionState, isSessionExpired, readSessionState, resolveConfigDir } from './state.js';
-import { createTransport } from './transport.js';
+import { SNAPSHOTS_REMOVED, createTransport } from './transport.js';
 import { formatPretty, formatHelp } from './format.js';
 import { printLogo } from './logo.js';
 import { runBrowseCli } from './browse.js';
@@ -192,12 +191,7 @@ export async function runCli(argv, stdout, stderr) {
         baseUrl: transport.kind === 'remote' ? transport.baseUrl ?? null : null,
         contractVersion: transport.kind === 'remote' ? transport.contractVersion ?? null : null,
         capabilities: transport.kind === 'remote' ? transport.capabilities ?? null : null,
-        fixturePath: transport.kind === 'remote' ? transport.fixturePath ?? null : null,
         contractUnchecked: transport.kind === 'remote' ? transport.contractUnchecked ?? false : false
-      },
-      snapshot: {
-        source: transport.snapshotSource?.source ?? null,
-        path: transport.snapshotSource?.path ?? null
       }
     }, null, 2)}\n`);
     return 0;
@@ -251,19 +245,8 @@ export async function runCli(argv, stdout, stderr) {
 
   if (normalizedCommand === 'login') {
     if (options.snapshot) {
-      try {
-        const result = await bootstrapSessionFromSnapshot(options.snapshot);
-        stdout.write(`${JSON.stringify({
-          ok: true,
-          sessionPath: result.path,
-          account: result.session.account,
-          transport: result.session.transport
-        }, null, 2)}\n`);
-        return 0;
-      } catch (error) {
-        stderr.write(`${error.message}\n`);
-        return 1;
-      }
+      stderr.write(`${SNAPSHOTS_REMOVED}\n`);
+      return 1;
     }
 
     if (options['session-file']) {
@@ -400,7 +383,7 @@ export async function runCli(argv, stdout, stderr) {
 
     // loginBaseUrl always resolves (falls back to DEFAULT_BASE_URL) so this is unreachable
     // unless INCREMNT_BASE_URL is explicitly set to empty string to disable the default
-    stderr.write('Pass --snapshot or --session-file, or run incremnt login to sign in.\n');
+    stderr.write('Pass --session-file, or run incremnt login to sign in.\n');
     return 1;
   }
 
@@ -680,7 +663,7 @@ export function cliErrorPayload(error) {
     code,
     ...(code === 'SESSION_EXPIRED' ? { authExpired: true, reauthCommand: 'incremnt login' } : {}),
     ...(code === 'REMOTE_AUTH_ERROR' ? { reauthCommand: 'incremnt login' } : {}),
-    ...(code === 'SNAPSHOT_NOT_FOUND' ? { reauthCommand: 'incremnt login' } : {}),
+    ...(code === 'NOT_SIGNED_IN' ? { reauthCommand: 'incremnt login' } : {}),
     ...(code === 'INSUFFICIENT_SCOPE' ? {
       requiredAccess: error?.requiredAccess ?? 'write',
       requiresHuman: error?.requiresHuman ?? true,
