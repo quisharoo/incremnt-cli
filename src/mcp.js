@@ -8,7 +8,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { commandSchema, writeCommands, writeCommandSchema } from './contract.js';
-import { listCoachReadTools } from './queries/coach-read-tools.js';
+import { listMcpReadTools } from './queries/coach-read-tools.js';
 import { readSessionState } from './state.js';
 import { createTransport } from './transport.js';
 import { ValidationError, validateOptions } from './validate.js';
@@ -194,7 +194,7 @@ export function registerMcpTools(server, {
     }
   );
 
-  for (const tool of listCoachReadTools()) {
+  for (const tool of listMcpReadTools()) {
     server.registerTool(tool.name, { description: tool.description, inputSchema: zodObjectFromJsonSchema(tool.inputSchema) }, async (args) => {
       try {
         const sessionState = await readSessionStateFn();

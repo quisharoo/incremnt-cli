@@ -615,7 +615,23 @@ export function listCoachReadTools() {
   }));
 }
 
+// MCP clients can ask for a completed-week review. Ask Coach keeps the plain tool.
+export function listMcpReadTools() {
+  return listCoachReadTools().map(tool => tool.name !== 'get_weekly_volume' ? tool : {
+    ...tool,
+    description: tool.description + ' For a completed strength review use reviewWeekEnding with timezoneId for recorded attendance, session prescriptions, muscle coverage and qualified comparisons in one read.',
+    inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties,
+      reviewWeekEnding: { type: 'string', description: 'Use last for the last completed week or a past Sunday YYYY-MM-DD. Omit today.' },
+      timezoneId: { type: 'string', description: 'IANA timezone for reviewWeekEnding, e.g. Europe/Dublin. Defaults to UTC.' }
+    } }
+  });
+}
+
 export function executeCoachReadTool(snapshot, toolName, input = {}) {
+  // The server owns this review. Refuse rather than answer for the current week.
+  if (toolName === 'get_weekly_volume' && input?.reviewWeekEnding != null) {
+    throw new Error('Completed-week reviews need a signed-in session. Run `incremnt login`.');
+  }
   const params = normalizeCoachToolInput(toolName, input);
   if (toolName === 'get_training_analysis_summary') return getTrainingAnalysisSummary(snapshot, params);
   if (toolName === 'get_session') {

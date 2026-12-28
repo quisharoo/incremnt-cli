@@ -4,11 +4,13 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { commandSchema, writeCommandSchema } from '../src/contract.js';
 import { createMcpServer } from '../src/mcp.js';
+import { listCoachReadTools } from '../src/queries/coach-read-tools.js';
 
 // Goes through a real MCP client: the library validates input before our
 // handlers run, so calling a handler directly does not test what agents get.
 async function connect(t) {
   const reached = [];
+  const received = [];
   const record = (name) => async () => { reached.push(name); return { ok: true }; };
   const server = createMcpServer({
     readSessionStateFn: async () => ({
@@ -21,7 +23,7 @@ async function connect(t) {
       expired: false,
       executeReadCommand: async (id) => record(id)(),
       executeWriteCommand: async (id) => record(id)(),
-      executeCoachReadTool: async (name) => record(name)(),
+      executeCoachReadTool: async (name, args) => { received.push(args); return record(name)(); },
       planAskInteraction: record('plan_ask_interaction')
     })
   });
@@ -29,7 +31,7 @@ async function connect(t) {
   const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   t.after(() => client.close());
-  return { client, reached };
+  return { client, reached, received };
 }
 
 const commands = new Map([...commandSchema, ...writeCommandSchema].map((command) => [command.id, command]));
@@ -89,4 +91,18 @@ test('MCP refuses an unknown field inside a nested object', async (t) => {
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /displayname/);
   assert.deepEqual(reached, []);
+});
+
+test('MCP passes a completed-week review through and leaves Ask Coach with the plain tool', async (t) => {
+  const { client, received } = await connect(t);
+  const { tools } = await client.listTools();
+  const weekly = tools.find(tool => tool.name === 'get_weekly_volume');
+  assert.deepEqual(Object.keys(weekly.inputSchema.properties), ['today', 'reviewWeekEnding', 'timezoneId']);
+  for (const args of [{ reviewWeekEnding: '2026-12-06', timezoneId: 'Europe/Dublin' }, { today: '2026-12-07' }]) {
+    const result = await client.callTool({ name: 'get_weekly_volume', arguments: args });
+    assert.notEqual(result.isError, true, result.content[0].text);
+    assert.deepEqual(received.at(-1), args);
+  }
+  const ask = listCoachReadTools().find(tool => tool.name === 'get_weekly_volume');
+  assert.deepEqual(Object.keys(ask.inputSchema.properties), ['today']);
 });
