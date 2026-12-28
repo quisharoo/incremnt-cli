@@ -4,7 +4,6 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { commandSchema, writeCommandSchema } from '../src/contract.js';
 import { createMcpServer } from '../src/mcp.js';
-import { listCoachReadTools } from '../src/queries/coach-read-tools.js';
 
 // Goes through a real MCP client: the library validates input before our
 // handlers run, so calling a handler directly does not test what agents get.
@@ -93,7 +92,7 @@ test('MCP refuses an unknown field inside a nested object', async (t) => {
   assert.deepEqual(reached, []);
 });
 
-test('MCP passes a completed-week review through and leaves Ask Coach with the plain tool', async (t) => {
+test('MCP passes a completed-week review through', async (t) => {
   const { client, received } = await connect(t);
   const { tools } = await client.listTools();
   const weekly = tools.find(tool => tool.name === 'get_weekly_volume');
@@ -103,6 +102,4 @@ test('MCP passes a completed-week review through and leaves Ask Coach with the p
     assert.notEqual(result.isError, true, result.content[0].text);
     assert.deepEqual(received.at(-1), args);
   }
-  const ask = listCoachReadTools().find(tool => tool.name === 'get_weekly_volume');
-  assert.deepEqual(Object.keys(ask.inputSchema.properties), ['today']);
 });

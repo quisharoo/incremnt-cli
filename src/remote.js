@@ -1,10 +1,5 @@
 import { buildAppAskRequest, readAskEventStream, summarizeAskResponse } from './ask-app-parity.js';
-import { askMissingObservationFollowUpContext, askObservationFollowUpContext, askRoutedContext } from './ask-coach.js';
-import { contractVersion, writeCommandSchema } from './contract.js';
-import { readSnapshot } from './local.js';
-import { sanitizeHistory } from './prompt-security.js';
-import { executeCoachReadTool as executeLocalCoachReadTool, executeReadCommand, shouldKeepCurrentCoachObservation } from './queries.js';
-import { healthHistoryCommandParams } from './queries/health.js';
+import { contractVersion, readTools, writeCommandSchema } from './contract.js';
 import { fetchService, resolveConfiguredBaseUrl, resolveServiceUrl } from './service-url.js';
 import { readJsonFile, requireJsonObject } from './validate.js';
 
@@ -33,7 +28,7 @@ const fetch = (input, init = {}) => fetchService(input, {
 });
 
 function notImplementedError() {
-  const error = new Error('Remote read mode is not implemented yet. Use --input or INCREMNT_SNAPSHOT for now.');
+  const error = new Error('This session has no INCREMNT service address. Run incremnt login.');
   error.code = 'REMOTE_NOT_IMPLEMENTED';
   return error;
 }
@@ -77,19 +72,6 @@ function remoteTimeoutError(timeoutMs = REMOTE_ASK_PLAN_TIMEOUT_MS) {
   const error = new Error(`Remote Ask planning timed out after ${Math.round(timeoutMs / 1000)} seconds.`);
   error.code = 'REMOTE_TIMEOUT';
   return error;
-}
-
-function assertValidAskPlanQuestion(question) {
-  if (!question || typeof question !== 'string' || question.trim().length === 0) {
-    const error = new Error('question is required');
-    error.code = 'VALIDATION_ERROR';
-    throw error;
-  }
-  if (question.length > 500) {
-    const error = new Error('question must be 500 characters or fewer');
-    error.code = 'VALIDATION_ERROR';
-    throw error;
-  }
 }
 
 const requiredAccessByWriteCommandId = new Map(
@@ -204,6 +186,21 @@ const remoteCommandHandlers = {
   'coach-observations-current': executeRemoteRead
 };
 
+const healthMetrics = readTools.find((tool) => tool.name === 'get_health_history').inputSchema.properties.metrics.items.enum;
+
+function healthHistoryCommandParams(options = {}) {
+  const metrics = String(options.metrics ?? '').split(',').map((value) => value.trim()).filter(Boolean);
+  if (metrics.some((name) => !healthMetrics.includes(name))) throw new Error(`Unknown health metric. Choose from: ${healthMetrics.join(', ')}`);
+  for (const key of ['since', 'until']) {
+    const date = options[key];
+    if (date != null && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(`${date}T00:00:00Z`).toJSON()?.slice(0, 10) !== date)) {
+      throw new Error(`--${key} must be a valid YYYY-MM-DD date`);
+    }
+  }
+  if (options.since && options.until && options.since > options.until) throw new Error('--since must be on or before --until');
+  return { metrics, since: options.since ?? null, until: options.until ?? null };
+}
+
 const REMOTE_ASK_PLAN_TIMEOUT_MS = 30_000;
 
 async function fetchWithTimeout(url, init = {}, timeoutMs = REMOTE_ASK_PLAN_TIMEOUT_MS) {
@@ -221,24 +218,8 @@ async function fetchWithTimeout(url, init = {}, timeoutMs = REMOTE_ASK_PLAN_TIME
 
 async function executeRemoteRead(options, sessionState, normalizedCommand) {
   const baseUrl = sessionState.session?.transport?.baseUrl;
-  if (baseUrl) {
-    return executeRemoteHttpRead(baseUrl, sessionState, normalizedCommand, options);
-  }
-
-  const fixturePath = sessionState.session?.transport?.fixturePath;
-  if (!fixturePath) {
-    throw notImplementedError();
-  }
-
-  const snapshot = await readSnapshot(fixturePath);
-  const result = executeReadCommand(snapshot, normalizedCommand, options);
-  if (!result.ok) {
-    const error = new Error(result.error);
-    error.code = 'REMOTE_READ_COMMAND_ERROR';
-    throw error;
-  }
-
-  return result.payload;
+  if (!baseUrl) throw notImplementedError();
+  return executeRemoteHttpRead(baseUrl, sessionState, normalizedCommand, options);
 }
 
 async function executeRemoteHttpRead(baseUrl, sessionState, normalizedCommand, options) {
@@ -448,10 +429,7 @@ async function executeRemoteCoachReadTool(toolName, input, sessionState) {
     return response.json();
   }
 
-  const fixturePath = sessionState.session?.transport?.fixturePath;
-  if (!fixturePath) throw notImplementedError();
-  const snapshot = await readSnapshot(fixturePath);
-  return executeLocalCoachReadTool(snapshot, toolName, input);
+  throw notImplementedError();
 }
 
 async function executeRemoteAskPlan(input, sessionState) {
@@ -482,40 +460,7 @@ async function executeRemoteAskPlan(input, sessionState) {
     return response.json();
   }
 
-  const fixturePath = sessionState.session?.transport?.fixturePath;
-  if (!fixturePath) throw notImplementedError();
-  assertValidAskPlanQuestion(input?.question);
-  const snapshot = await readSnapshot(fixturePath);
-  const exclude = new Set(String(input?.exclude ?? '').split(',').map((item) => item.trim()).filter(Boolean));
-  if (input?.coachObservation) {
-    const observationId = String(input.coachObservation.id ?? '').trim();
-    const snapshotObservation = (snapshot.coachObservations ?? [])
-      .find((observation) => (
-        String(observation?.id ?? '') === observationId &&
-        shouldKeepCurrentCoachObservation(observation, { includeOutcomeHistory: true })
-      ));
-    const routedContext = snapshotObservation
-      ? askObservationFollowUpContext(snapshot, input?.question, snapshotObservation, {
-          exclude,
-          intent: input.coachObservation.intent
-        })
-      : askMissingObservationFollowUpContext(snapshot, input?.question, input.coachObservation, {
-          exclude,
-          intent: input.coachObservation.intent
-        });
-    return {
-      contextBundle: routedContext.contextBundle,
-      metadata: routedContext.metadata
-    };
-  }
-  const routedContext = askRoutedContext(snapshot, input?.question, {
-    exclude,
-    history: sanitizeHistory(input?.history)
-  });
-  return {
-    contextBundle: routedContext.contextBundle,
-    metadata: routedContext.metadata
-  };
+  throw notImplementedError();
 }
 
 // Build the shape of a write request without executing it.
@@ -1268,16 +1213,13 @@ export function createRemoteTransport(sessionState, transportOptions = {}) {
     kind: 'remote',
     account: sessionState.session?.account ?? null,
     credential,
-    bootstrap: Boolean(sessionState.session?.transport?.fixturePath || sessionState.session?.transport?.baseUrl),
+    bootstrap: Boolean(sessionState.session?.transport?.baseUrl),
     source: sessionState.session?.transport?.baseUrl
       ? 'http'
-      : sessionState.session?.transport?.fixturePath
-        ? 'fixture'
-        : 'unconfigured',
+      : 'unconfigured',
     baseUrl: sessionState.session?.transport?.baseUrl ?? null,
     contractVersion: sessionState.session?.transport?.contractVersion ?? null,
     capabilities: sessionState.session?.transport?.capabilities ?? null,
-    fixturePath: sessionState.session?.transport?.fixturePath ?? null,
     contractUnchecked: Boolean(sessionState.session?.transport?.uncheckedContract),
     async executeReadCommand(normalizedCommand, options = {}) {
       if (transportOptions.expired) {

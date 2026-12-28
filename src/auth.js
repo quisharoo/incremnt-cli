@@ -1,6 +1,5 @@
 import { contractVersion } from './contract.js';
 import { writeSessionState } from './state.js';
-import { readSnapshot } from './local.js';
 import { fetchService as fetch, resolveServiceUrl } from './service-url.js';
 import { readJsonFile } from './validate.js';
 
@@ -9,27 +8,6 @@ const AGENT_TOKEN_MANAGEMENT_TIMEOUT_MS = 15_000;
 export async function importSessionFile(sessionFilePath) {
   const session = await readJsonFile(sessionFilePath, 'Session file');
   return writeSessionState(session);
-}
-
-export async function bootstrapSessionFromSnapshot(snapshotPath) {
-  await readSnapshot(snapshotPath);
-
-  return writeSessionState({
-    version: 1,
-    mode: 'remote',
-    account: {
-      id: 'bootstrap-user',
-      email: null
-    },
-    auth: {
-      accessToken: 'bootstrap-token',
-      refreshToken: null,
-      expiresAt: '2999-01-01T00:00:00Z'
-    },
-    transport: {
-      fixturePath: snapshotPath
-    }
-  });
 }
 
 export async function bootstrapSessionFromRemoteBaseUrl(baseUrl, token, account = null) {
