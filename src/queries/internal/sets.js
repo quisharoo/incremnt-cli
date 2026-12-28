@@ -8,12 +8,6 @@ export function estimateE1RM(weight, reps) {
   return w > 0 && r > 0 ? w * (1 + r / 30) : 0;
 }
 
-export function setVolume(set) {
-  const weight = Number(set?.weight) || 0;
-  const reps = Number(set?.reps) || 0;
-  return weight * reps;
-}
-
 function normalizedVolumeSemantics(semantics) {
   return {
     loadMultiplier: Math.max(1, Number(semantics?.loadMultiplier) || 1),
@@ -82,18 +76,18 @@ export function warmupSetCount(sets = []) {
   return (sets ?? []).filter((set) => set?.isComplete && set?.isWarmup).length;
 }
 
+// Takes completedWorkingSets output, whose volume already includes the load and rep multipliers.
 export function topCompletedSet(sets = []) {
   const ranked = [...sets].sort((a, b) => (
     (Number(b.weight) || 0) - (Number(a.weight) || 0)
     || (Number(b.reps) || 0) - (Number(a.reps) || 0)
-    || setVolume(b) - setVolume(a)
   ));
   const top = ranked[0] ?? null;
   if (!top) return null;
   return {
     weight: Number(top.weight) || 0,
     reps: Number(top.reps) || 0,
-    volume: setVolume(top)
+    volume: top.volume
   };
 }
 
