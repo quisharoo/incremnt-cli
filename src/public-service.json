@@ -1,6 +1,6 @@
 {
   "note": "Generated in onemore by tools/onemore-cli/scripts/generate-public-service.js. Do not edit.",
-  "checksum": "3aa2a16c4789a648da620d539fff0f110c90732db0e2a2510f2bb51504d7d8ca",
+  "checksum": "a8145bcf4c0270d3a4d1202293c1bdfdc44c4c6501a91ff71b80757e39ad5aab",
   "definitions": {
     "contractVersion": 28,
     "commandSchema": [
@@ -1724,6 +1724,12 @@
               "type": "string",
               "format": "date",
               "description": "Optional anchor date; defaults to today."
+            },
+            "reviewWeeks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Compact summary of 1–12 consecutive completed weeks ending on reviewWeekEnding (default last). Includes empty weeks. Omit for single-week session and set details."
             },
             "reviewWeekEnding": {
               "type": "string",

@@ -96,8 +96,8 @@ test('MCP passes a completed-week review through', async (t) => {
   const { client, received } = await connect(t);
   const { tools } = await client.listTools();
   const weekly = tools.find(tool => tool.name === 'get_weekly_volume');
-  assert.deepEqual(Object.keys(weekly.inputSchema.properties), ['today', 'reviewWeekEnding', 'timezoneId']);
-  for (const args of [{ reviewWeekEnding: '2026-12-06', timezoneId: 'Europe/Dublin' }, { today: '2026-12-07' }]) {
+  assert.deepEqual(Object.keys(weekly.inputSchema.properties), ['today', 'reviewWeeks', 'reviewWeekEnding', 'timezoneId']);
+  for (const args of [{ reviewWeeks: 9, reviewWeekEnding: '2026-12-27', timezoneId: 'Europe/Dublin' }, { reviewWeekEnding: '2026-12-06', timezoneId: 'Europe/Dublin' }, { today: '2026-12-07' }]) {
     const result = await client.callTool({ name: 'get_weekly_volume', arguments: args });
     assert.notEqual(result.isError, true, result.content[0].text);
     assert.deepEqual(received.at(-1), args);
