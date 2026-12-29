@@ -1,23 +1,11 @@
 import fs from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
-import { askQuestionMaxLength } from './contract.js';
+import { askCapabilities, askQuestionMaxLength } from './contract.js';
 import { readJsonFile, ValidationError } from './validate.js';
 
-// The iOS Ask Coach request contract, mirrored so agents can reproduce any
-// in-app Coach turn from the CLI or MCP. Source of truth:
-// StrengthTrackerIOS/StrengthTrackerIOS/AskTransport.swift (makeRequest,
-// AskSSEParser) and AskView.swift (CoachInvocationContext.Surface).
-// The check that fails when iOS sends a capability, body field, surface or
-// stream event not listed here reads those Swift files, so it runs in the
-// private app repository; this repo has no copy of them.
-
-const onboardingCapabilities = Object.freeze(['program_draft_v2', 'coach_stream_revisions_v1', 'coach_body_weight_import_v1', 'coach_onboarding_script_v1']);
-
-export const APP_ASK_CAPABILITIES = Object.freeze({
-  account: Object.freeze(['session_proposal_v1', 'session_proposal_v2', 'session_next_time_v1', 'session_superset_v1', 'plan_prescription_v1', 'plan_rest_prescription_v1', 'plan_edit_day_scope_v1', 'plan_change_start_date_v1', 'session_swap_v1', 'session_bundle_v1', 'program_block_v1', 'program_draft_v2', 'workout_action_v1', 'workout_action_superset_v1', 'workout_action_timed_v1', 'workout_action_treadmill_v1', 'coach_stream_revisions_v1', 'coach_blocks_v2', 'exercise_favorites_v1', 'program_schedule_mode_v1', 'workout_calendar_v1', 'athlete_follow_ups_v1', 'increment_score_watch_v1']),
-  onboarding: onboardingCapabilities,
-  guidedOnboarding: Object.freeze([...onboardingCapabilities, 'guided_programme_edit_v1'])
-});
+// The service generates public defaults from the app contract, excluding
+// capabilities that require native permissions or onboarding state.
+export const APP_ASK_CAPABILITIES = askCapabilities;
 
 export const APP_ASK_SURFACES = Object.freeze(['score', 'plan', 'exercise', 'workout_summary', 'logger', 'body', 'feed', 'onboarding']);
 
