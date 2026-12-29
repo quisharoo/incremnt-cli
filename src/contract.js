@@ -6,7 +6,7 @@ const { definitions } = createRequire(import.meta.url)('./public-service.json');
 
 export const {
   contractVersion, commandSchema, writeCommandSchema, agentCommandSchema, programDraftSchema,
-  writePayloadSchemas, accessModel, subscriptionAccessModel, readTools
+  writePayloadSchemas, accessModel, subscriptionAccessModel, readTools, askCapabilities
 } = definitions;
 
 export const proposalSchema = programDraftSchema;

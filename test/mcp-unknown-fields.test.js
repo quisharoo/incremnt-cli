@@ -1,8 +1,9 @@
+import { z } from 'zod';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { commandSchema, writeCommandSchema } from '../src/contract.js';
+import { commandSchema, readTools, writeCommandSchema } from '../src/contract.js';
 import { createMcpServer } from '../src/mcp.js';
 
 // Goes through a real MCP client: the library validates input before our
@@ -49,7 +50,7 @@ function requiredArguments(tool) {
 }
 
 test('every MCP tool refuses an unknown field before reaching the backend', async (t) => {
-  const { client, reached } = await connect(t);
+  const { client, reached, received } = await connect(t);
   const { tools } = await client.listTools();
   assert.ok(tools.length > 0);
   for (const tool of tools) {
@@ -66,6 +67,7 @@ test('every MCP tool refuses an unknown field before reaching the backend', asyn
     const accepted = await client.callTool({ name: tool.name, arguments: args });
     assert.notEqual(accepted.isError, true, `${tool.name}: ${accepted.content[0].text}`);
     assert.deepEqual(reached, [tool.name]);
+    if (readTools.some(read => read.name === tool.name)) assert.deepEqual(received.at(-1), args, tool.name);
   }
 });
 
@@ -104,4 +106,44 @@ test('MCP passes a completed-week review through', async (t) => {
     assert.notEqual(result.isError, true, result.content[0].text);
     assert.deepEqual(received.at(-1), args);
   }
+});
+
+// Zod emits anyOf for a union. It is equivalent to oneOf only when each
+// alternative has a distinct, disjoint JSON type (exercise name or object).
+function wireSchema(schema) {
+  return JSON.parse(JSON.stringify(schema, (_key, value) => {
+    if (value?.format === 'date' && !value.pattern) return { ...value, pattern: z.toJSONSchema(z.iso.date()).pattern };
+    if (!value?.oneOf) return value;
+    const { oneOf, ...rest } = value;
+    assert.deepEqual(oneOf.map(branch => branch.type).sort(), ['object', 'string']);
+    return { ...rest, anyOf: oneOf };
+  }));
+}
+
+test('CLI MCP exposes exactly the classified commands and shared reads with their input contract', async t => {
+  const { client, reached } = await connect(t);
+  const { tools } = await client.listTools();
+  const expected = [...commands.values()].filter(c => c.mcp !== false).map(c => c.id);
+  // Interaction planning is local Ask orchestration, never a hosted training read.
+  expected.push('plan_ask_interaction', ...readTools.map(tool => tool.name));
+  assert.deepEqual(tools.map(tool => tool.name).sort(), expected.sort(),
+    'Classify new tools in the service contract or justify a local-only exception.');
+  for (const { name, inputSchema } of tools) {
+    const command = commands.get(name);
+    if (!command) continue;
+    const types = Object.fromEntries(command.options.map(option => [option.name, option.type]));
+    if (command.supportsFields) types.fields = 'string';
+    if (command.dryRun) types['dry-run'] = 'boolean';
+    assert.deepEqual(Object.fromEntries(Object.entries(inputSchema.properties).map(([key, field]) => [key, field.type])), types, name);
+    assert.deepEqual(new Set(inputSchema.required), new Set(command.options.filter(o => o.required).map(o => o.name)), name);
+  }
+  for (const { name, inputSchema } of readTools) {
+    const actual = { ...tools.find(tool => tool.name === name).inputSchema };
+    delete actual.$schema;
+    assert.deepEqual(actual, wireSchema(inputSchema), name + ': preserve the shared constraints in mcp-schema.js');
+  }
+  for (const args of [{ today: '2026-02-30' }, { weekEvidence: Array(13).fill({ weekEnding: '2026-12-27' }) }]) {
+    assert.equal((await client.callTool({ name: 'get_weekly_volume', arguments: args })).isError, true);
+  }
+  assert.deepEqual(reached, []);
 });

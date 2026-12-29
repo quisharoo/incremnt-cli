@@ -18,16 +18,19 @@ export function zodFromJsonSchema(schema = {}) {
     field = z.boolean();
   } else if (schemaType(schema) === 'array') {
     field = z.array(zodFromJsonSchema(schema.items ?? {}));
+    if (schema.maxItems != null) field = field.max(schema.maxItems);
   } else if (schemaType(schema) === 'object') {
     field = schema.properties ? zodObjectFromJsonSchema(schema) : z.record(z.string(), z.any());
   } else {
-    field = z.string();
+    field = schema.format === 'date' ? z.iso.date() : z.string();
   }
 
   if (typeof schema.minimum === 'number' && typeof field.min === 'function') field = field.min(schema.minimum);
   if (typeof schema.maximum === 'number' && typeof field.max === 'function') field = field.max(schema.maximum);
   if (typeof schema.minLength === 'number' && typeof field.min === 'function') field = field.min(schema.minLength);
   if (typeof schema.maxLength === 'number' && typeof field.max === 'function') field = field.max(schema.maxLength);
+  // Advertise defaults without inserting values before the service resolves them.
+  if (schema.default !== undefined) field = field.meta({ default: schema.default });
   if (schema.description) field = field.describe(schema.description);
   if (Array.isArray(schema.type) && schema.type.includes('null')) field = field.nullable();
   return field;
