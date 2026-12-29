@@ -1,6 +1,6 @@
 {
   "note": "Generated in onemore by tools/onemore-cli/scripts/generate-public-service.js. Do not edit.",
-  "checksum": "2192325aad5f3dab915da79f39447496cd3b620b7151d6a0d2b6964b92f093bb",
+  "checksum": "64fc021cb13d9bcee052b1a385baff811709b2d0d34449b94292751238f21a27",
   "definitions": {
     "contractVersion": 28,
     "commandSchema": [
@@ -1993,7 +1993,7 @@
       },
       {
         "name": "get_cardio_workout_history",
-        "description": "Read bounded individual non-strength Apple Health workouts, including activity type, local date/time, duration, distance and recorded heart rate when shared. Runs recorded in One More also have splits: moving seconds for each whole kilometre or mile in order, without the unfinished last one. Includes weekly typed totals for the whole window and a nextCursor for more workouts. Use for run counts, cardio adherence and whether more cardio is needed. Missing workouts do not prove inactivity. Average HR and exercise minutes do not prove Zone 2; intensity remains unknown without zone evidence.",
+        "description": "Read bounded individual non-strength Apple Health workouts, including activity type, local date/time, duration, distance and recorded heart rate when shared. Runs recorded in One More also have splits: moving seconds for each whole kilometre or mile in order, without the unfinished last one. Includes weekly typed totals for the whole window and a nextCursor for more workouts. Use for run counts, cardio adherence and whether more cardio is needed. Missing workouts do not prove inactivity. zoneMinutes is the time Apple Health recorded in each heart rate zone, with its bpm range; it is null for older or unsupported recordings, whose intensity stays unknown. Average HR and exercise minutes do not prove Zone 2.",
         "inputSchema": {
           "type": "object",
           "properties": {
