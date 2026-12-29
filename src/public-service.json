@@ -1,8 +1,50 @@
 {
   "note": "Generated in onemore by tools/onemore-cli/scripts/generate-public-service.js. Do not edit.",
-  "checksum": "11ca05f6b208aac08684b577d59b4dc4042e7eb1fb9138f117a955778e718e7e",
+  "checksum": "7040622c266c1a93249247e7715f18ea7725b0ce76fc7edca128cb627fbadcd4",
   "definitions": {
     "contractVersion": 28,
+    "askCapabilities": {
+      "account": [
+        "session_proposal_v1",
+        "session_proposal_v2",
+        "session_next_time_v1",
+        "session_superset_v1",
+        "plan_prescription_v1",
+        "plan_rest_prescription_v1",
+        "plan_edit_day_scope_v1",
+        "plan_change_start_date_v1",
+        "plan_add_exercise_v1",
+        "plan_bar_equipment_v1",
+        "session_swap_v1",
+        "session_bundle_v1",
+        "program_block_v1",
+        "program_draft_v2",
+        "workout_action_v1",
+        "workout_action_superset_v1",
+        "workout_action_timed_v1",
+        "workout_action_treadmill_v1",
+        "coach_stream_revisions_v1",
+        "coach_blocks_v2",
+        "exercise_favorites_v1",
+        "program_schedule_mode_v1",
+        "workout_calendar_v1",
+        "athlete_follow_ups_v1",
+        "increment_score_watch_v1"
+      ],
+      "onboarding": [
+        "program_draft_v2",
+        "coach_stream_revisions_v1",
+        "coach_body_weight_import_v1",
+        "coach_onboarding_script_v1"
+      ],
+      "guidedOnboarding": [
+        "program_draft_v2",
+        "coach_stream_revisions_v1",
+        "coach_body_weight_import_v1",
+        "coach_onboarding_script_v1",
+        "guided_programme_edit_v1"
+      ]
+    },
     "commandSchema": [
       {
         "command": "subscription status",
