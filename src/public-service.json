@@ -1,6 +1,6 @@
 {
   "note": "Generated in onemore by tools/onemore-cli/scripts/generate-public-service.js. Do not edit.",
-  "checksum": "a8145bcf4c0270d3a4d1202293c1bdfdc44c4c6501a91ff71b80757e39ad5aab",
+  "checksum": "d2f322d7d30c228b4a5a2887ee629f88f3b5e62d28a5f16d178336079534db13",
   "definitions": {
     "contractVersion": 28,
     "commandSchema": [
@@ -1724,6 +1724,46 @@
               "type": "string",
               "format": "date",
               "description": "Optional anchor date; defaults to today."
+            },
+            "weekEvidence": {
+              "type": "array",
+              "maxItems": 12,
+              "description": "Optional read-only context explicitly confirmed by the athlete for specific weeks. Never infer from logs, current plans or exports. Omit unknowns. One entry per reviewed Sunday. Not saved.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "weekEnding"
+                ],
+                "properties": {
+                  "weekEnding": {
+                    "type": "string",
+                    "description": "Local Sunday YYYY-MM-DD in the requested period."
+                  },
+                  "targetSessions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 21,
+                    "description": "Agreed strength session count for this week, including any adjustments."
+                  },
+                  "agreement": {
+                    "type": "string",
+                    "enum": [
+                      "paused_all_week",
+                      "return_week"
+                    ],
+                    "description": "Explicit whole-week pause or return agreement. Return alone gives no target."
+                  },
+                  "capture": {
+                    "type": "string",
+                    "enum": [
+                      "complete",
+                      "incomplete"
+                    ],
+                    "description": "Athlete explicitly confirms all strength workouts appear in this review or some are missing. Never infer from a count."
+                  }
+                }
+              }
             },
             "reviewWeeks": {
               "type": "integer",
