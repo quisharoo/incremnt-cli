@@ -1,6 +1,6 @@
 {
   "note": "Generated in onemore by tools/onemore-cli/scripts/generate-public-service.js. Do not edit.",
-  "checksum": "d2f322d7d30c228b4a5a2887ee629f88f3b5e62d28a5f16d178336079534db13",
+  "checksum": "2192325aad5f3dab915da79f39447496cd3b620b7151d6a0d2b6964b92f093bb",
   "definitions": {
     "contractVersion": 28,
     "commandSchema": [
@@ -1993,7 +1993,7 @@
       },
       {
         "name": "get_cardio_workout_history",
-        "description": "Read bounded individual non-strength Apple Health workouts, including activity type, local date/time, duration, distance and recorded heart rate when shared. Includes weekly typed totals for the whole window and a nextCursor for more workouts. Use for run counts, cardio adherence and whether more cardio is needed. Missing workouts do not prove inactivity. Average HR and exercise minutes do not prove Zone 2; intensity remains unknown without zone evidence.",
+        "description": "Read bounded individual non-strength Apple Health workouts, including activity type, local date/time, duration, distance and recorded heart rate when shared. Runs recorded in One More also have splits: moving seconds for each whole kilometre or mile in order, without the unfinished last one. Includes weekly typed totals for the whole window and a nextCursor for more workouts. Use for run counts, cardio adherence and whether more cardio is needed. Missing workouts do not prove inactivity. Average HR and exercise minutes do not prove Zone 2; intensity remains unknown without zone evidence.",
         "inputSchema": {
           "type": "object",
           "properties": {
