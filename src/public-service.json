@@ -1,6 +1,6 @@
 {
   "note": "Generated in onemore by tools/onemore-cli/scripts/generate-public-service.js. Do not edit.",
-  "checksum": "7040622c266c1a93249247e7715f18ea7725b0ce76fc7edca128cb627fbadcd4",
+  "checksum": "b4dcdfe07b5be9ed9a3b032745fcfd7f010ad3ecfb130939c78ecef1d57fa8b1",
   "definitions": {
     "contractVersion": 28,
     "askCapabilities": {
@@ -2056,6 +2056,17 @@
             "cursor": {
               "type": "string",
               "maxLength": 64
+            },
+            "activityTypes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "maxItems": 10,
+              "default": [],
+              "description": "Only these activity types, such as [\"running\"]. Applies before paging and to the totals. facts.availableActivityTypes lists every type in the window."
             },
             "exclude": {
               "type": "array",
