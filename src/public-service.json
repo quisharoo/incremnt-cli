@@ -1,6 +1,6 @@
 {
   "note": "Generated in onemore by tools/onemore-cli/scripts/generate-public-service.js. Do not edit.",
-  "checksum": "b4dcdfe07b5be9ed9a3b032745fcfd7f010ad3ecfb130939c78ecef1d57fa8b1",
+  "checksum": "32a44f99f2bce6c07af754e90e311dd33e17d5f76929f5f4b2d1caa6fc9d59ce",
   "definitions": {
     "contractVersion": 28,
     "askCapabilities": {
@@ -431,6 +431,20 @@
         "id": "training-load",
         "description": "Training load analysis (7-day vs 28-day comparison, effort scores, readiness via ATL/CTL/TSB, per-type breakdown)",
         "options": [],
+        "requiredAccess": "read"
+      },
+      {
+        "command": "run plan",
+        "id": "run-plan",
+        "description": "Saved run plan with every dated session, pace, interval work and recovery, and the current week",
+        "options": [
+          {
+            "name": "time-zone",
+            "type": "string",
+            "required": false,
+            "description": "IANA time zone that decides today, e.g. Europe/Dublin (default: this machine’s)"
+          }
+        ],
         "requiredAccess": "read"
       },
       {
